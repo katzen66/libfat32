@@ -1,0 +1,71 @@
+#include <stdint.h>
+#include <endian.h>
+#include <unistd.h>
+#include "libfat32.h"
+// BPB common
+CONST_FIELD(BPB_BytsPerSec, 11, 2)  // bytes per sector
+CONST_FIELD(BPB_SecPerClus, 13, 1)  // sectors per cluster
+CONST_FIELD(BPB_RsvdSecCnt, 14, 2)  // reserved sector count (starting at first sector)
+CONST_FIELD(BPB_NumFATs, 16, 1)     // number of FileAllocationTables
+CONST_FIELD(BPB_TotSec32, 32, 4)    // total sectior count on volume
+
+// Extended BPB (FAT32)
+CONST_FIELD(BPB_FATSz32, 36, 4)     // sectors per FAT
+CONST_FIELD(BPB_RootClus, 44, 4)    // cluster number of first cluster of root dir
+
+static inline void load_field_buf(ADDR base, const FIELD f, void *buf)
+{
+  read_fs(base + f.off, buf, f.SIZE);
+}
+static inline uint32_t load_field(ADDR base, const FIELD f) {
+    switch (f.SIZE) {
+    case 1: { uint8_t  v; load_field_buf(base, f, &v); return v; }
+    case 2: { uint16_t v; load_field_buf(base, f, &v); return le16toh(v); }
+    case 4: { uint32_t v; load_field_buf(base, f, &v); return le32toh(v); }
+    default: return 0;
+    }
+}
+void load_BPB(ADDR addr, struct BPB *part, void *buf)
+{
+  part->BytsPerSec = load_field(addr, BPB_BytsPerSec);
+  part->SecPerClus = load_field(addr, BPB_SecPerClus);
+  part->RsvdSecCnt = load_field(addr, BPB_RsvdSecCnt);
+  part->NumFATs = load_field(addr, BPB_NumFATs);
+  part->TotSec = load_field(addr, BPB_TotSec32);
+  part->SecPerFAT = load_field(addr, BPB_FATSz32);
+  part->RootClus = load_field(addr, BPB_RootClus);
+}
+ADDR get_ThisFATEntOffset(uint32_t N, const struct BPB *bpb)
+{
+  return (N * 4) % bpb->BytsPerSec;
+}
+uint32_t get_ThisFatSecNum(uint32_t N, const struct BPB *bpb)
+{
+  return bpb->RsvdSecCnt + (N * 4 / bpb->BytsPerSec);
+}
+uint32_t get_FatSecNum(uint8_t FAT, uint32_t N, const struct BPB *bpb)
+{
+  return (FAT * bpb->SecPerFAT) + get_ThisFatSecNum(N, bpb);
+}
+uint32_t get_FAT32ClusEntryVal(uint32_t N, const struct BPB *bpb)
+{
+  ADDR addr = (get_ThisFatSecNum(N, bpb) * bpb->BytsPerSec);
+  addr += get_ThisFATEntOffset(N, bpb);
+  uint32_t val; read_fs(addr, &val, sizeof(val));
+  return val & 0x0FFFFFFF;
+}
+
+CONST_FIELD(DIR_Name, 0, 11)
+CONST_FIELD(Dir_Attr, 11, 1)
+CONST_FIELD(DIR_FstClusHI, 20, 2)
+CONST_FIELD(DIR_FstClusLO, 26, 2)
+CONST_FIELD(DIR_FileSize, 28, 4)
+
+void load_Dir_Entry(ADDR DirAddr, struct Dir_Entry *dir)
+{
+  load_field_buf(DirAddr, DIR_Name, dir->Name);
+  dir->Attr = load_field(DirAddr, Dir_Attr);
+  dir->FstClus = (load_field(DirAddr, DIR_FstClusHI) << 8) & 0xFF00;
+  dir->FstClus |= (load_field(DirAddr, DIR_FstClusLO) & 0x00FF);
+  dir->FileSize = load_field(DirAddr, DIR_FileSize);
+}

@@ -1,0 +1,35 @@
+#include <stdint.h>
+typedef uint64_t ADDR;
+typedef uint8_t BYTE;
+void read_fs(ADDR offset, void *buf, size_t size);
+struct FIELD
+{
+  ADDR off;
+  ADDR SIZE;
+};
+typedef struct FIELD FIELD;
+struct BPB
+{
+  uint16_t BytsPerSec;
+  uint8_t SecPerClus;
+  uint16_t RsvdSecCnt;
+  uint8_t NumFATs;
+  uint32_t TotSec;
+  uint32_t SecPerFAT;
+  uint32_t RootClus;
+};
+
+void load_BPB(ADDR addr, struct BPB *part, void *buf);
+
+#define CONST_FIELD(name, offset, size) static const FIELD name = {.off = offset, .SIZE = size};
+ADDR get_ThisFATEntOffset(uint32_t N, const struct BPB *bpb);
+uint32_t get_ThisFatSecNum(uint32_t N, const struct BPB *bpb);
+uint32_t get_FatSecNum(uint8_t FAT, uint32_t N, const struct BPB *bpb);
+struct Dir_Entry
+{
+  char Name[11];
+  char Attr;
+  uint32_t FstClus;
+  uint32_t FileSize;
+};
+void load_Dir_Entry(ADDR addr, struct Dir_Entry *dir);
