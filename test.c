@@ -27,9 +27,7 @@ int main(void)
 	fprintf(stderr, "SecPerFAT:  %u\n", (unsigned)bpb.SecPerFAT);
 	fprintf(stderr, "RootClus:   %u\n", (unsigned)bpb.RootClus);
 
-	root = ((ADDR)bpb.RsvdSecCnt + (ADDR)bpb.NumFATs * bpb.SecPerFAT +
-		(ADDR)(bpb.RootClus - 2) * bpb.SecPerClus) * bpb.BytsPerSec;
-	load_Dir_Entry(root, &dir);
+	load_Dir_Entry(get_ClusterBeginAddr(bpb.RootClus, &bpb), &dir);
 
 	fprintf(stderr, "Name:       %.11s\n", dir.Name);
 	fprintf(stderr, "Attr:       0x%02x\n", (unsigned)(uint8_t)dir.Attr);

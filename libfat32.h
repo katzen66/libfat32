@@ -25,6 +25,7 @@ void load_BPB(ADDR addr, struct BPB *part, void *buf);
 ADDR get_ThisFATEntOffset(uint32_t N, const struct BPB *bpb);
 uint32_t get_ThisFatSecNum(uint32_t N, const struct BPB *bpb);
 uint32_t get_FatSecNum(uint8_t FAT, uint32_t N, const struct BPB *bpb);
+ADDR get_ClusterBeginAddr(uint32_t clst, const struct BPB *bpb);
 struct Dir_Entry
 {
   char Name[11];

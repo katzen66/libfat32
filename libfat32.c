@@ -52,9 +52,16 @@ uint32_t get_FAT32ClusEntryVal(uint32_t N, const struct BPB *bpb)
   ADDR addr = (get_ThisFatSecNum(N, bpb) * bpb->BytsPerSec);
   addr += get_ThisFATEntOffset(N, bpb);
   uint32_t val; read_fs(addr, &val, sizeof(val));
-  return val & 0x0FFFFFFF;
+  return le32toh(val) & 0x0FFFFFFF;
 }
-
+uint32_t get_FirstDataSector(const struct BPB *bpb)
+{
+  return bpb->RsvdSecCnt + (bpb->NumFATs * bpb->SecPerFAT);
+}
+ADDR get_ClusterBeginAddr(uint32_t clst, const struct BPB *bpb)
+{
+  return (ADDR)(get_FirstDataSector(bpb) + ((clst - 2)*bpb->SecPerClus))*bpb->BytsPerSec;
+}
 CONST_FIELD(DIR_Name, 0, 11)
 CONST_FIELD(Dir_Attr, 11, 1)
 CONST_FIELD(DIR_FstClusHI, 20, 2)
@@ -65,7 +72,8 @@ void load_Dir_Entry(ADDR DirAddr, struct Dir_Entry *dir)
 {
   load_field_buf(DirAddr, DIR_Name, dir->Name);
   dir->Attr = load_field(DirAddr, Dir_Attr);
-  dir->FstClus = (load_field(DirAddr, DIR_FstClusHI) << 8) & 0xFF00;
-  dir->FstClus |= (load_field(DirAddr, DIR_FstClusLO) & 0x00FF);
+  dir->FstClus = load_field(DirAddr, DIR_FstClusHI) << (8*DIR_FstClusLO.SIZE);
+  dir->FstClus &= 0xFFFF0000;
+  dir->FstClus |= load_field(DirAddr, DIR_FstClusLO);
   dir->FileSize = load_field(DirAddr, DIR_FileSize);
 }
