@@ -26,12 +26,17 @@ int main(void)
 	fprintf(stderr, "TotSec:     %u\n", (unsigned)bpb.TotSec);
 	fprintf(stderr, "SecPerFAT:  %u\n", (unsigned)bpb.SecPerFAT);
 	fprintf(stderr, "RootClus:   %u\n", (unsigned)bpb.RootClus);
-
-	load_Dir_Entry(get_ClusterBeginAddr(bpb.RootClus, &bpb), &dir);
-
-	fprintf(stderr, "Name:       %.11s\n", dir.Name);
-	fprintf(stderr, "Attr:       0x%02x\n", (unsigned)(uint8_t)dir.Attr);
-	fprintf(stderr, "FstClus:    %u\n", (unsigned)dir.FstClus);
-	fprintf(stderr, "FileSize:   %u\n", (unsigned)dir.FileSize);
+  ADDR add = get_ClusterBeginAddr(bpb.RootClus, &bpb);
+  uint32_t idx = 0;
+  uint32_t dd = get_Dir_SIZE(bpb.RootClus, &bpb);
+  for(uint32_t i = 0; i < dd; i++)
+  {
+	  load_Dir_Entry(add, &dir);
+    add = get_Dir_Entry_Addr(bpb.RootClus, ++idx, &bpb);
+    fprintf(stderr, "Name:       %.11s\n", dir.Name);
+  	fprintf(stderr, "Attr:       0x%02x\n", (unsigned)(uint8_t)dir.Attr);
+	  fprintf(stderr, "FstClus:    %u\n", (unsigned)dir.FstClus);
+  	fprintf(stderr, "FileSize:   %u\n", (unsigned)dir.FileSize);
+  }
 	return 0;
 }

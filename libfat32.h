@@ -34,3 +34,5 @@ struct Dir_Entry
   uint32_t FileSize;
 };
 void load_Dir_Entry(ADDR addr, struct Dir_Entry *dir);
+ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, struct BPB *bpb);
+uint32_t get_Dir_SIZE(uint32_t FirstCluster, struct BPB *bpb);

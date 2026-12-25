@@ -54,6 +54,7 @@ uint32_t get_FAT32ClusEntryVal(uint32_t N, const struct BPB *bpb)
   uint32_t val; read_fs(addr, &val, sizeof(val));
   return le32toh(val) & 0x0FFFFFFF;
 }
+static inline ADDR get_ClusterSize(const struct BPB *bpb) {return (ADDR)bpb->SecPerClus*(ADDR)bpb->BytsPerSec;}
 uint32_t get_FirstDataSector(const struct BPB *bpb)
 {
   return bpb->RsvdSecCnt + (bpb->NumFATs * bpb->SecPerFAT);
@@ -67,7 +68,6 @@ CONST_FIELD(Dir_Attr, 11, 1)
 CONST_FIELD(DIR_FstClusHI, 20, 2)
 CONST_FIELD(DIR_FstClusLO, 26, 2)
 CONST_FIELD(DIR_FileSize, 28, 4)
-
 void load_Dir_Entry(ADDR DirAddr, struct Dir_Entry *dir)
 {
   load_field_buf(DirAddr, DIR_Name, dir->Name);
@@ -76,4 +76,41 @@ void load_Dir_Entry(ADDR DirAddr, struct Dir_Entry *dir)
   dir->FstClus &= 0xFFFF0000;
   dir->FstClus |= load_field(DirAddr, DIR_FstClusLO);
   dir->FileSize = load_field(DirAddr, DIR_FileSize);
+}
+static inline uint32_t get_NextCluster(uint32_t Cluster, const struct BPB *bpb)
+{
+  uint32_t fatval = get_FAT32ClusEntryVal(Cluster, bpb);
+  if((fatval & 0xFFFFFFF8) == 0xFFFFFFF8 || fatval == 0 || fatval == 0xFFFFFF7)
+    return 0;
+  return fatval;
+}
+const ADDR Dir_Entry_SIZE = 32;
+ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, struct BPB *bpb)
+{
+  ADDR ClusterSize = get_ClusterSize(bpb);
+  uint32_t ClusterId = ((ADDR)dir_id * (ADDR)Dir_Entry_SIZE) / ClusterSize;
+  ADDR offInCluster  = ((ADDR)dir_id * (ADDR)Dir_Entry_SIZE) % ClusterSize;
+  for(uint32_t i = 0; i < ClusterId && FirstCluster; i++)
+    FirstCluster = get_NextCluster(FirstCluster, bpb);
+  if(!FirstCluster) return 0;
+  return get_ClusterBeginAddr(FirstCluster, bpb) + offInCluster;
+}
+uint32_t get_Dir_SIZE(uint32_t FirstCluster, struct BPB *bpb)
+{ 
+  uint32_t sz = 0;
+  uint8_t buf;
+  while(FirstCluster)
+  {
+    ADDR ClusterAddress = get_ClusterBeginAddr(FirstCluster, bpb);
+    ADDR offInCluster = 0;
+    do
+    {
+      read_fs(ClusterAddress + offInCluster, &buf, 1);
+      offInCluster += Dir_Entry_SIZE;
+      if(buf == 0) return sz;
+      sz++;
+    }
+    while(offInCluster < get_ClusterSize(bpb));
+    FirstCluster = get_NextCluster(FirstCluster, bpb);
+  }
 }
