@@ -28,11 +28,11 @@ uint32_t get_FatSecNum(uint8_t FAT, uint32_t N, const struct BPB *bpb);
 ADDR get_ClusterBeginAddr(uint32_t clst, const struct BPB *bpb);
 struct Dir_Entry
 {
-  char Name[11];
-  char Attr;
+  unsigned char Name[11];
+  uint8_t Attr;
   uint32_t FstClus;
   uint32_t FileSize;
 };
 void load_Dir_Entry(ADDR addr, struct Dir_Entry *dir);
-ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, struct BPB *bpb);
-uint32_t get_Dir_SIZE(uint32_t FirstCluster, struct BPB *bpb);
+ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB *bpb);
+uint32_t get_Dir_SIZE(uint32_t FirstCluster, const struct BPB *bpb);

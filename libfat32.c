@@ -85,7 +85,7 @@ static inline uint32_t get_NextCluster(uint32_t Cluster, const struct BPB *bpb)
   return fatval;
 }
 const ADDR Dir_Entry_SIZE = 32;
-ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, struct BPB *bpb)
+ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB *bpb)
 {
   ADDR ClusterSize = get_ClusterSize(bpb);
   uint32_t ClusterId = ((ADDR)dir_id * (ADDR)Dir_Entry_SIZE) / ClusterSize;
@@ -95,7 +95,7 @@ ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, struct BPB *bpb)
   if(!FirstCluster) return 0;
   return get_ClusterBeginAddr(FirstCluster, bpb) + offInCluster;
 }
-uint32_t get_Dir_SIZE(uint32_t FirstCluster, struct BPB *bpb)
+uint32_t get_Dir_SIZE(uint32_t FirstCluster, const struct BPB *bpb)
 { 
   uint32_t sz = 0;
   uint8_t buf;
@@ -113,4 +113,5 @@ uint32_t get_Dir_SIZE(uint32_t FirstCluster, struct BPB *bpb)
     while(offInCluster < get_ClusterSize(bpb));
     FirstCluster = get_NextCluster(FirstCluster, bpb);
   }
+  return sz;
 }

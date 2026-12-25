@@ -33,7 +33,7 @@ int main(void)
   {
 	  load_Dir_Entry(add, &dir);
     add = get_Dir_Entry_Addr(bpb.RootClus, ++idx, &bpb);
-    fprintf(stderr, "Name:       %.11s\n", dir.Name);
+    fprintf(stderr, "Name:       %.11s\n", (char *)dir.Name);
   	fprintf(stderr, "Attr:       0x%02x\n", (unsigned)(uint8_t)dir.Attr);
 	  fprintf(stderr, "FstClus:    %u\n", (unsigned)dir.FstClus);
   	fprintf(stderr, "FileSize:   %u\n", (unsigned)dir.FileSize);
