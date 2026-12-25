@@ -36,3 +36,4 @@ struct Dir_Entry
 void load_Dir_Entry(ADDR addr, struct Dir_Entry *dir);
 ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB *bpb);
 uint32_t get_Dir_SIZE(uint32_t FirstCluster, const struct BPB *bpb);
+ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb);

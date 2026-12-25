@@ -38,5 +38,6 @@ int main(void)
 	  fprintf(stderr, "FstClus:    %u\n", (unsigned)dir.FstClus);
   	fprintf(stderr, "FileSize:   %u\n", (unsigned)dir.FileSize);
   }
+  fprintf(stderr, "GOOMBA~1MP3 addr: %llu\n", (unsigned long long)get_Path_Dir_Entry_Addr((uint8_t *)"GOOMBA~1MP3", &bpb));
 	return 0;
 }

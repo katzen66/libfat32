@@ -115,3 +115,49 @@ uint32_t get_Dir_SIZE(uint32_t FirstCluster, const struct BPB *bpb)
   }
   return sz;
 }
+static void Mstrncpy(uint8_t *dest, uint8_t *src, uint8_t n)
+{
+  for(uint8_t i = 0; i < n; i++)
+    dest[i] = src[i];
+  dest[n] = '\0';
+}
+static uint8_t *Mstrtok(uint8_t *str, char delim)
+{
+  while(*str != delim && *str) str++;
+  return str;
+}
+static uint8_t cmp_buf(uint8_t *a, uint8_t *b, uint8_t mlx)
+{
+  for(uint8_t i = 0; i < mlx; i++)
+    if(a[i] != b[i]) return 0;
+  return 0x0F;
+}
+ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
+{
+  struct Dir_Entry dir;
+  uint32_t cluster = bpb->RootClus;
+  ADDR add = 0;
+  while(*path)
+  {
+    uint8_t top_path[12]; Mstrncpy(top_path, path, 11);
+    add = get_ClusterBeginAddr(cluster, bpb);
+    uint32_t idx = 0;
+    uint8_t found = 0;
+    while(add)
+    {
+      load_Dir_Entry(add, &dir);
+      if (dir.Name[0] == 0x00) return 0;
+      if (dir.Name[0] != 0xE5 && dir.Attr != 0x0f
+          && cmp_buf(dir.Name, top_path, 11))
+      {
+        cluster = dir.FstClus;
+        found = 1;
+        break;
+      }
+      add = get_Dir_Entry_Addr(cluster, ++idx, bpb);
+    }
+    if (!found) return 0;
+    path += 11;
+  }
+  return add;
+}
