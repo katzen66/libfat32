@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "libfat32.h"
 
 static FILE *g_fs;
@@ -38,6 +39,18 @@ int main(void)
 	  fprintf(stderr, "FstClus:    %u\n", (unsigned)dir.FstClus);
   	fprintf(stderr, "FileSize:   %u\n", (unsigned)dir.FileSize);
   }
-  fprintf(stderr, "GOOMBA~1MP3 addr: %llu\n", (unsigned long long)get_Path_Dir_Entry_Addr((uint8_t *)"GOOMBA~1MP3", &bpb));
+  ADDR blksize = get_ClusterSize(&bpb);
+  struct Dir_Entry f;
+  uint8_t buf[blksize];
+  load_Dir_Entry(get_Path_Dir_Entry_Addr((uint8_t *)"GOOMBA~1MP3", &bpb), &f);
+  ADDR start_offset = 0; uint32_t cluster=f.FstClus;
+  for (uint32_t off = 0; off < f.FileSize; off += blksize)
+  {
+    uint32_t n = f.FileSize - off;
+    if (n > blksize) n = blksize;
+    copy_cluster_chain(buf, &start_offset, n, &cluster, &bpb);
+    for (uint32_t i = 0; i < n; i++)
+      printf("%c", buf[i]);
+  }
 	return 0;
 }
