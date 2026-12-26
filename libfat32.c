@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <endian.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include "libfat32.h"
 // BPB common
@@ -121,16 +122,26 @@ static void Mstrncpy(uint8_t *dest, uint8_t *src, uint8_t n)
     dest[i] = src[i];
   dest[n] = '\0';
 }
-static uint8_t *Mstrtok(uint8_t *str, char delim)
-{
-  while(*str != delim && *str) str++;
-  return str;
-}
 static uint8_t cmp_buf(uint8_t *a, uint8_t *b, uint8_t mlx)
 {
   for(uint8_t i = 0; i < mlx; i++)
     if(a[i] != b[i]) return 0;
   return 0x0F;
+}
+static char *Mstrchr(char *str, const char delim)
+{
+  while( *str && *str != delim) str++;
+  return str;
+}
+static void Path_transform(char *path, char *human)
+{
+  char *point = Mstrchr(human, '.'); 
+  for(int i = 0; i < 11; i++) path[i] = ' ';
+  for(int i = 0; i < 8 && &human[i] < point; i++)
+    path[i] = ('a' <= human[i] && human[i] <= 'z') ? (human[i] - 'a' + 'A') : human[i];
+  if(*point != '.') return;
+  for(int i = 8, j = 1; i < 11 && point[j]; i++, j++)
+    path[i] = ('a' <= point[j] && point[j] <= 'z') ? (point[j] - 'a' + 'A') : point[j];
 }
 ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
 {
@@ -139,7 +150,10 @@ ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
   ADDR add = 0;
   while(*path)
   {
-    uint8_t top_path[12]; Mstrncpy(top_path, path, 11);
+    uint8_t *end = (uint8_t *)Mstrchr((char *)path, '/');
+    uint8_t top_path[13]; Mstrncpy(top_path, path, end-path);
+    uint8_t pth[12];
+    Path_transform((char *)pth, (char *)top_path);
     add = get_ClusterBeginAddr(cluster, bpb);
     uint32_t idx = 0;
     uint8_t found = 0;
@@ -148,7 +162,7 @@ ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
       load_Dir_Entry(add, &dir);
       if (dir.Name[0] == 0x00) return 0;
       if (dir.Name[0] != 0xE5 && dir.Attr != 0x0f
-          && cmp_buf(dir.Name, top_path, 11))
+          && cmp_buf(dir.Name, pth, 11))
       {
         cluster = dir.FstClus;
         found = 1;
@@ -157,7 +171,7 @@ ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
       add = get_Dir_Entry_Addr(cluster, ++idx, bpb);
     }
     if (!found) return 0;
-    path += 11;
+    path = end + (*end == '/');
   }
   return add;
 }

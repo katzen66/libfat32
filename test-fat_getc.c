@@ -39,7 +39,7 @@ int main(void)
 	  fprintf(stderr, "FstClus:    %u\n", (unsigned)dir.FstClus);
   	fprintf(stderr, "FileSize:   %u\n", (unsigned)dir.FileSize);
   }
-  struct FAT_FILE f = fat_open("GOOMBA~1MP3", &bpb);
+  struct FAT_FILE f = fat_open("m.mp3", &bpb);
   for (ADDR i = 0; i < f.dir_entry.FileSize; i++)
   {
     printf("%c", fat_getc(&f));
