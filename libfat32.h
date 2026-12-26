@@ -1,7 +1,9 @@
 #include <stdint.h>
 #include <stddef.h>
 typedef uint64_t ADDR;
-void read_fs(ADDR offset, void *buf, size_t size);
+
+typedef void (*fat_read_fs_fn)(ADDR offset, void *buf, size_t size);
+
 struct BPB
 {
   uint16_t BytsPerSec;
@@ -13,7 +15,14 @@ struct BPB
   uint32_t RootClus;
 };
 
-void load_BPB(ADDR addr, struct BPB *part);
+struct FAT_FS
+{
+  ADDR base;
+  fat_read_fs_fn read;
+  struct BPB bpb;
+};
+
+void fat_mount(struct FAT_FS *fs);
 
 struct Dir_Entry
 {
@@ -24,7 +33,7 @@ struct Dir_Entry
 };
 struct FAT_FILE
 {
-  const struct BPB *bpb;
+  const struct FAT_FS *fs;
   struct Dir_Entry dir_entry;
   uint32_t cluster;
   ADDR io_addr, file_addr;
@@ -35,7 +44,7 @@ enum FATSEEK_FROM
   FATSEEK_CUR,
   FATSEEK_END,
 };
-struct FAT_FILE fat_open(const char *path, const struct BPB *bpb);
+struct FAT_FILE fat_open(const char *path, const struct FAT_FS *fs);
 void fat_seek(struct FAT_FILE *file, long offset, enum FATSEEK_FROM whence);
 int fat_getc(struct FAT_FILE *file);
 int fat_read(void *buf, size_t nbytes, struct FAT_FILE *file);

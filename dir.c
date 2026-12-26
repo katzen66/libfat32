@@ -2,23 +2,27 @@
 #include <stdio.h>
 #include "libfat32.h"
 
-static FILE *g_fs;
+static FILE *g_img;
 
-void read_fs(ADDR offset, void *buf, size_t size)
+static void fs_read(ADDR offset, void *buf, size_t size)
 {
-	fseek(g_fs, (long)offset, SEEK_SET);
-	fread(buf, 1, size, g_fs);
+	fseek(g_img, (long)offset, SEEK_SET);
+	fread(buf, 1, size, g_img);
 }
+
 static const char exp[] = {' ', 'K', 'M', 'G'};
+
 int main(void)
 {
-	struct BPB bpb;
+	struct FAT_FS fs;
 	struct Dir_Entry dir;
 
-	g_fs = fopen("testfile", "rb");
-	load_BPB(0, &bpb);
+	g_img = fopen("testfile", "rb");
+	fs.base = 0;
+	fs.read = fs_read;
+	fat_mount(&fs);
 
-	struct FAT_FILE d = fat_open("", &bpb);
+	struct FAT_FILE d = fat_open("", &fs);
 	while (fat_readdir(&d, &dir)) {
 		fprintf(stderr, "%.8s %.3s    ", (char *)dir.Name, (char *)dir.Name + 8);
 		uint32_t fsize = dir.FileSize;
