@@ -161,20 +161,65 @@ ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
   }
   return add;
 }
-void copy_cluster_chain(void *buf, ADDR *start_offset, ADDR nbytes, uint32_t *cluster, const struct BPB *bpb)
+void copy_cluster_chain(uint8_t *buf, ADDR *start_offset, ADDR nbytes, uint32_t *cluster, const struct BPB *bpb)
 {
   ADDR pos = 0;
   ADDR csz = get_ClusterSize(bpb);
-  while (cluster && pos < nbytes)
+  while (*cluster && pos < nbytes)
   {
     ADDR caddr = get_ClusterBeginAddr(*cluster, bpb);
     ADDR chunk = csz - *start_offset;
     if (chunk > nbytes - pos) chunk = nbytes - pos;
     read_fs(caddr + *start_offset, buf + pos, (size_t)chunk);
     pos += chunk;
-    *start_offset = 0;
-    *cluster = get_NextCluster(*cluster, bpb);
+    *start_offset += chunk;
+    if (*start_offset == csz)
+    {
+      *start_offset = 0;
+      *cluster = get_NextCluster(*cluster, bpb);
+    }
   }
+}
+struct FAT_FILE fat_open(const char *path, const struct BPB *bpb)
+{
+  struct FAT_FILE f;
+  f.bpb = bpb;
+  load_Dir_Entry(get_Path_Dir_Entry_Addr((uint8_t *)path, f.bpb), &f.dir_entry);
+  f.cluster = f.dir_entry.FstClus;
+  f.io_addr = get_ClusterBeginAddr(f.cluster, f.bpb);
+  f.file_addr = 0;
+  return f;
+}
+void fat_seek(struct FAT_FILE *file, long off, enum FATSEEK_FROM whence)
+{
+  ADDR addr;
+  switch(whence)
+  {
+    case FATSEEK_SET: addr = 0; break;
+    case FATSEEK_CUR: addr = file->file_addr; break;
+    case FATSEEK_END: addr = file->dir_entry.FileSize; break;
+  }
+  addr += off;
+  ADDR csz = get_ClusterSize(file->bpb);
+  ADDR skip = addr / csz - (addr < file->file_addr ? 0 : (file->file_addr/ csz ));
+  ADDR in_cluster = addr % csz;
+  file->cluster = (addr < file->file_addr ? file->dir_entry.FstClus : file->cluster);
+  for (ADDR i = 0; i < skip && file->cluster; i++)
+    file->cluster = get_NextCluster(file->cluster, file->bpb);
+  file->io_addr = get_ClusterBeginAddr(file->cluster, file->bpb) + in_cluster;
+  file->file_addr = addr;
+}
+int fat_getc(struct FAT_FILE *file)
+{
+  uint8_t val;
+  read_fs(file->io_addr, &val, 1);
+  file->file_addr++, file->io_addr++;
+  if(file->file_addr % get_ClusterSize(file->bpb) == 0)
+  {
+    file->cluster = get_NextCluster(file->cluster, file->bpb);
+    file->io_addr = get_ClusterBeginAddr(file->cluster, file->bpb);
+  }
+  return (int)val;
 }
 void copy_file_buf(uint8_t *buf, ADDR off, ADDR nbytes, struct Dir_Entry dir, const struct BPB *bpb)
 {
