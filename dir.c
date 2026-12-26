@@ -14,18 +14,18 @@ static const char exp[] = {' ', 'K', 'M', 'G'};
 
 int main(void)
 {
-	struct FAT_FS fs;
-	struct Dir_Entry dir;
+	struct FS fs;
+	struct Inode dir;
 
 	g_img = fopen("testfile", "rb");
 	fs.base = 0;
 	fs.read = fs_read;
 	fat_mount(&fs);
 
-	struct FAT_FILE d = fat_open("", &fs);
+	struct FILE d = fat_open("", &fs);
 	while (fat_readdir(&d, &dir)) {
-		fprintf(stderr, "%.8s %.3s    ", (char *)dir.Name, (char *)dir.Name + 8);
-		uint32_t fsize = dir.FileSize;
+		fprintf(stderr, "%.8s %.3s    ", (char *)dir.name, (char *)dir.name + 8);
+		uint32_t fsize = (uint32_t)dir.size;
 		uint8_t e = 0;
 		while (fsize >= 1024) {
 			e++;

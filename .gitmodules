@@ -1,0 +1,3 @@
+[submodule "mini-psx"]
+	path = mini-psx
+	url = https://github.com/katzen66/mini-psx.git

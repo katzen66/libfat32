@@ -12,15 +12,15 @@ static void fs_read(ADDR offset, void *buf, size_t size)
 
 int main(void)
 {
-	struct FAT_FS fs;
+	struct FS fs;
 
 	g_img = fopen("testfile", "rb");
 	fs.base = 0;
 	fs.read = fs_read;
 	fat_mount(&fs);
 
-	struct FAT_FILE f = fat_open("m.mp3", &fs);
-	for (ADDR i = 0; i < f.dir_entry.FileSize; i++)
+	struct FILE f = fat_open("m.mp3", &fs);
+	for (ADDR i = 0; i < f.ind.size; i++)
 		printf("%c", fat_getc(&f));
 	return 0;
 }
