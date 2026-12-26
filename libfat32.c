@@ -202,7 +202,14 @@ struct FAT_FILE fat_open(const char *path, const struct BPB *bpb)
 {
   struct FAT_FILE f;
   f.bpb = bpb;
-  load_Dir_Entry(get_Path_Dir_Entry_Addr(path, f.bpb), &f.dir_entry);
+  if(!*path)
+  {
+    *f.dir_entry.Name = '\0';
+    f.dir_entry.Attr = 0x10;
+    f.dir_entry.FileSize = 0;
+    f.dir_entry.FstClus = bpb->RootClus;
+  }
+  else load_Dir_Entry(get_Path_Dir_Entry_Addr(path, f.bpb), &f.dir_entry);
   f.cluster = f.dir_entry.FstClus;
   f.io_addr = get_ClusterBeginAddr(f.cluster, f.bpb);
   f.file_addr = 0;
@@ -252,4 +259,21 @@ int fat_read(void *buf, size_t nbytes, struct FAT_FILE *file)
     file->io_addr = strt + get_ClusterBeginAddr(file->cluster, file->bpb);
   file->file_addr += nbytes;
   return (int)nbytes;
+}
+int fat_readdir(struct FAT_FILE *dir, struct Dir_Entry *out)
+{
+  do
+  {
+    load_Dir_Entry(dir->io_addr, out);
+    if(*out->Name == 0x00) return 0;
+    dir->file_addr += Dir_Entry_SIZE;
+    dir->io_addr += Dir_Entry_SIZE;
+    if(dir->file_addr % get_ClusterSize(dir->bpb) == 0)
+    {
+      dir->cluster = get_NextCluster(dir->cluster, dir->bpb);
+      dir->io_addr = get_ClusterBeginAddr(dir->cluster, dir->bpb);
+    }
+  }
+  while(out->Attr == 0x0F || *out->Name == 0xE5);
+  return 1;
 }

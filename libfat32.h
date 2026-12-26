@@ -43,3 +43,4 @@ struct FAT_FILE fat_open(const char *path, const struct BPB *bpb);
 void fat_seek(struct FAT_FILE *file, long offset, enum FATSEEK_FROM whence);
 int fat_getc(struct FAT_FILE *file);
 int fat_read(void *buf, size_t nbytes, struct FAT_FILE *file);
+int fat_readdir(struct FAT_FILE *dir, struct Dir_Entry *out);
