@@ -34,7 +34,7 @@ static inline uint32_t load_field(ADDR base, const FIELD f) {
     default: return 0;
     }
 }
-void load_BPB(ADDR addr, struct BPB *part, void *buf)
+void load_BPB(ADDR addr, struct BPB *part)
 {
   part->BytsPerSec = load_field(addr, BPB_BytsPerSec);
   part->SecPerClus = load_field(addr, BPB_SecPerClus);
@@ -64,7 +64,7 @@ static uint32_t get_FirstDataSector(const struct BPB *bpb)
 {
   return bpb->RsvdSecCnt + (bpb->NumFATs * bpb->SecPerFAT);
 }
-ADDR get_ClusterBeginAddr(uint32_t clst, const struct BPB *bpb)
+static ADDR get_ClusterBeginAddr(uint32_t clst, const struct BPB *bpb)
 {
   return (ADDR)(get_FirstDataSector(bpb) + ((clst - 2)*bpb->SecPerClus))*bpb->BytsPerSec;
 }
@@ -73,7 +73,7 @@ CONST_FIELD(Dir_Attr, 11, 1)
 CONST_FIELD(DIR_FstClusHI, 20, 2)
 CONST_FIELD(DIR_FstClusLO, 26, 2)
 CONST_FIELD(DIR_FileSize, 28, 4)
-void load_Dir_Entry(ADDR DirAddr, struct Dir_Entry *dir)
+static void load_Dir_Entry(ADDR DirAddr, struct Dir_Entry *dir)
 {
   load_field_buf(DirAddr, DIR_Name, dir->Name);
   dir->Attr = load_field(DirAddr, Dir_Attr);
@@ -90,7 +90,7 @@ static inline uint32_t get_NextCluster(uint32_t Cluster, const struct BPB *bpb)
   return fatval;
 }
 const ADDR Dir_Entry_SIZE = 32;
-ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB *bpb)
+static ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB *bpb)
 {
   ADDR ClusterSize = get_ClusterSize(bpb);
   uint32_t ClusterId = ((ADDR)dir_id * (ADDR)Dir_Entry_SIZE) / ClusterSize;
@@ -100,26 +100,7 @@ ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB
   if(!FirstCluster) return 0;
   return get_ClusterBeginAddr(FirstCluster, bpb) + offInCluster;
 }
-uint32_t get_Dir_SIZE(uint32_t FirstCluster, const struct BPB *bpb)
-{ 
-  uint32_t sz = 0;
-  uint8_t buf;
-  while(FirstCluster)
-  {
-    ADDR ClusterAddress = get_ClusterBeginAddr(FirstCluster, bpb);
-    ADDR offInCluster = 0;
-    do
-    {
-      read_fs(ClusterAddress + offInCluster, &buf, 1);
-      offInCluster += Dir_Entry_SIZE;
-      if(buf == 0) return sz;
-      sz++;
-    }
-    while(offInCluster < get_ClusterSize(bpb));
-    FirstCluster = get_NextCluster(FirstCluster, bpb);
-  }
-  return sz;
-}
+
 static void Mstrncpy(uint8_t *dest, uint8_t *src, uint8_t n)
 {
   for(uint8_t i = 0; i < n; i++)

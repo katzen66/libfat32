@@ -16,24 +16,18 @@ int main(void)
 	struct Dir_Entry dir;
 
 	g_fs = fopen("testfile", "rb");
-	load_BPB(0, &bpb, NULL);
+	load_BPB(0, &bpb);
 
-	ADDR add = get_ClusterBeginAddr(bpb.RootClus, &bpb);
-	uint32_t idx = 0;
-	uint32_t dd = get_Dir_SIZE(bpb.RootClus, &bpb);
-	for (uint32_t i = 0; i < dd; i++) {
-		load_Dir_Entry(add, &dir);
-		add = get_Dir_Entry_Addr(bpb.RootClus, ++idx, &bpb);
-		if (dir.Name[0] != 0xE5 && dir.Attr != 0x0f) {
-			fprintf(stderr, "%.8s %.3s    ", (char *)dir.Name, (char *)dir.Name + 8);
-			uint32_t fsize = dir.FileSize;
-			uint8_t e = 0;
-			while (fsize >= 1024) {
-				e++;
-				fsize /= 1024;
-			}
-			fprintf(stderr, "%u%c\n", (unsigned)fsize, exp[e]);
+	struct FAT_FILE d = fat_open("", &bpb);
+	while (fat_readdir(&d, &dir)) {
+		fprintf(stderr, "%.8s %.3s    ", (char *)dir.Name, (char *)dir.Name + 8);
+		uint32_t fsize = dir.FileSize;
+		uint8_t e = 0;
+		while (fsize >= 1024) {
+			e++;
+			fsize /= 1024;
 		}
+		fprintf(stderr, "%u%c\n", (unsigned)fsize, exp[e]);
 	}
 	return 0;
 }

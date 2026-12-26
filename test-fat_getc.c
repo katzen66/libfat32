@@ -15,7 +15,7 @@ int main(void)
 	struct BPB bpb;
 
 	g_fs = fopen("testfile", "rb");
-	load_BPB(0, &bpb, NULL);
+	load_BPB(0, &bpb);
 
 	struct FAT_FILE f = fat_open("m.mp3", &bpb);
 	for (ADDR i = 0; i < f.dir_entry.FileSize; i++)

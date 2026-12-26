@@ -13,9 +13,8 @@ struct BPB
   uint32_t RootClus;
 };
 
-void load_BPB(ADDR addr, struct BPB *part, void *buf);
+void load_BPB(ADDR addr, struct BPB *part);
 
-ADDR get_ClusterBeginAddr(uint32_t clst, const struct BPB *bpb);
 struct Dir_Entry
 {
   unsigned char Name[11];
@@ -23,9 +22,6 @@ struct Dir_Entry
   uint32_t FstClus;
   uint32_t FileSize;
 };
-void load_Dir_Entry(ADDR addr, struct Dir_Entry *dir);
-ADDR get_Dir_Entry_Addr(uint32_t FirstCluster, uint32_t dir_id, const struct BPB *bpb);
-uint32_t get_Dir_SIZE(uint32_t FirstCluster, const struct BPB *bpb);
 struct FAT_FILE
 {
   const struct BPB *bpb;
