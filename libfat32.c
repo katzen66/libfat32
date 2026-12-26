@@ -3,6 +3,14 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include "libfat32.h"
+
+struct FIELD
+{
+  ADDR off;
+  ADDR SIZE;
+};
+typedef struct FIELD FIELD;
+#define CONST_FIELD(name, offset, size) static const FIELD name = {.off = offset, .SIZE = size};
 // BPB common
 CONST_FIELD(BPB_BytsPerSec, 11, 2)  // bytes per sector
 CONST_FIELD(BPB_SecPerClus, 13, 1)  // sectors per cluster
@@ -36,27 +44,23 @@ void load_BPB(ADDR addr, struct BPB *part, void *buf)
   part->SecPerFAT = load_field(addr, BPB_FATSz32);
   part->RootClus = load_field(addr, BPB_RootClus);
 }
-ADDR get_ThisFATEntOffset(uint32_t N, const struct BPB *bpb)
+static ADDR get_ThisFATEntOffset(uint32_t N, const struct BPB *bpb)
 {
   return (N * 4) % bpb->BytsPerSec;
 }
-uint32_t get_ThisFatSecNum(uint32_t N, const struct BPB *bpb)
+static uint32_t get_ThisFatSecNum(uint32_t N, const struct BPB *bpb)
 {
   return bpb->RsvdSecCnt + (N * 4 / bpb->BytsPerSec);
 }
-uint32_t get_FatSecNum(uint8_t FAT, uint32_t N, const struct BPB *bpb)
-{
-  return (FAT * bpb->SecPerFAT) + get_ThisFatSecNum(N, bpb);
-}
-uint32_t get_FAT32ClusEntryVal(uint32_t N, const struct BPB *bpb)
+static uint32_t get_FAT32ClusEntryVal(uint32_t N, const struct BPB *bpb)
 {
   ADDR addr = (get_ThisFatSecNum(N, bpb) * bpb->BytsPerSec);
   addr += get_ThisFATEntOffset(N, bpb);
   uint32_t val; read_fs(addr, &val, sizeof(val));
   return le32toh(val) & 0x0FFFFFFF;
 }
-ADDR get_ClusterSize(const struct BPB *bpb) {return (ADDR)bpb->SecPerClus*(ADDR)bpb->BytsPerSec;}
-uint32_t get_FirstDataSector(const struct BPB *bpb)
+static ADDR get_ClusterSize(const struct BPB *bpb) {return (ADDR)bpb->SecPerClus*(ADDR)bpb->BytsPerSec;}
+static uint32_t get_FirstDataSector(const struct BPB *bpb)
 {
   return bpb->RsvdSecCnt + (bpb->NumFATs * bpb->SecPerFAT);
 }
@@ -143,21 +147,21 @@ static void Path_transform(char *path, char *human)
   for(int i = 8, j = 1; i < 11 && point[j]; i++, j++)
     path[i] = ('a' <= point[j] && point[j] <= 'z') ? (point[j] - 'a' + 'A') : point[j];
 }
-ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
+static ADDR get_Path_Dir_Entry_Addr(const char *path, const struct BPB *bpb)
 {
   struct Dir_Entry dir;
   uint32_t cluster = bpb->RootClus;
   ADDR add = 0;
-  while(*path)
+  while (*path)
   {
-    uint8_t *end = (uint8_t *)Mstrchr((char *)path, '/');
-    uint8_t top_path[13]; Mstrncpy(top_path, path, end-path);
+    const char *end = Mstrchr((char *)path, '/');
+    uint8_t top_path[13]; Mstrncpy(top_path, (uint8_t *)path, (uint8_t)(end - path));
     uint8_t pth[12];
     Path_transform((char *)pth, (char *)top_path);
     add = get_ClusterBeginAddr(cluster, bpb);
     uint32_t idx = 0;
     uint8_t found = 0;
-    while(add)
+    while (add)
     {
       load_Dir_Entry(add, &dir);
       if (dir.Name[0] == 0x00) return 0;
@@ -175,7 +179,7 @@ ADDR get_Path_Dir_Entry_Addr(uint8_t *path, const struct BPB *bpb)
   }
   return add;
 }
-void copy_cluster_chain(uint8_t *buf, ADDR *start_offset, ADDR nbytes, uint32_t *cluster, const struct BPB *bpb)
+static void copy_cluster_chain(uint8_t *buf, ADDR *start_offset, ADDR nbytes, uint32_t *cluster, const struct BPB *bpb)
 {
   ADDR pos = 0;
   ADDR csz = get_ClusterSize(bpb);
@@ -198,7 +202,7 @@ struct FAT_FILE fat_open(const char *path, const struct BPB *bpb)
 {
   struct FAT_FILE f;
   f.bpb = bpb;
-  load_Dir_Entry(get_Path_Dir_Entry_Addr((uint8_t *)path, f.bpb), &f.dir_entry);
+  load_Dir_Entry(get_Path_Dir_Entry_Addr(path, f.bpb), &f.dir_entry);
   f.cluster = f.dir_entry.FstClus;
   f.io_addr = get_ClusterBeginAddr(f.cluster, f.bpb);
   f.file_addr = 0;
@@ -235,23 +239,17 @@ int fat_getc(struct FAT_FILE *file)
   }
   return (int)val;
 }
-void copy_file_buf(uint8_t *buf, ADDR off, ADDR nbytes, struct Dir_Entry dir, const struct BPB *bpb)
+int fat_read(void *buf, size_t nbytes, struct FAT_FILE *file)
 {
-  uint32_t cluster = dir.FstClus;
-  ADDR csz = get_ClusterSize(bpb);
-  ADDR skip = off / csz;
-  ADDR in_cluster = off % csz;
-  for (ADDR i = 0; i < skip && cluster; i++)
-    cluster = get_NextCluster(cluster, bpb);
-  ADDR pos = 0;
-  while (cluster && pos < nbytes)
-  {
-    ADDR caddr = get_ClusterBeginAddr(cluster, bpb);
-    ADDR chunk = csz - in_cluster;
-    if (chunk > nbytes - pos) chunk = nbytes - pos;
-    read_fs(caddr + in_cluster, buf + pos, (size_t)chunk);
-    pos += chunk;
-    in_cluster = 0;
-    cluster = get_NextCluster(cluster, bpb);
-  }
+  ADDR csz = get_ClusterSize(file->bpb);
+  ADDR strt = file->file_addr % csz;
+  ADDR remaining = 0;
+  if (file->file_addr < file->dir_entry.FileSize)
+    remaining = file->dir_entry.FileSize - file->file_addr;
+  if ((ADDR)nbytes > remaining) nbytes = (size_t)remaining;
+  copy_cluster_chain((uint8_t *)buf, &strt, (ADDR)nbytes, &file->cluster, file->bpb);
+  if (file->cluster)
+    file->io_addr = strt + get_ClusterBeginAddr(file->cluster, file->bpb);
+  file->file_addr += nbytes;
+  return (int)nbytes;
 }
